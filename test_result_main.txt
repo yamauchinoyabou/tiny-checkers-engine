@@ -20,7 +20,7 @@ test_roundtrip_names (__main__.T.test_roundtrip_names) ... ok
 test_white_mirror (__main__.T.test_white_mirror) ... ok
 
 ----------------------------------------------------------------------
-Ran 20 tests in 1.111s
+Ran 20 tests in 2.227s
 
 OK
 testing: main_packed /home/hatch/workspace/makefun-phase3/checkers-prod/main.py

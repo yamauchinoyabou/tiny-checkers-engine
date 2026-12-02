@@ -229,7 +229,7 @@ def best_move(b, side):
         return ms[0]
     snap = (list(B), EV)
     nodes, TT = 0, {}
-    best = ms[0]
+    best = cur = ms[0]
     try:
         for d in range(1, 17):
             bv, cur = -INF, None
@@ -246,12 +246,18 @@ def best_move(b, side):
         B[:] = snap[0]
         EV = snap[1]
         ST.clear()
+        # The previous depth's best is searched first, so a partly finished
+        # depth with at least one scored move has a cur at least as good.
+        best = cur or best
     return best
 
 
 def choose(pos, legal):
-    b, side = parse(pos)
-    return mstr(best_move(b, side))
+    try:
+        b, side = parse(pos)
+        return mstr(best_move(b, side))
+    except Exception:  # never let one bad position end the whole trial
+        return legal[0]
 
 
 # ---- env client ----

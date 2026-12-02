@@ -1,0 +1,18 @@
+test_branch_both_maximal (__main__.T.test_branch_both_maximal) ... ok
+test_capture_compulsory_and_free_choice (__main__.T.test_capture_compulsory_and_free_choice) ... ok
+test_crowning_ends_move (__main__.T.test_crowning_ends_move) ... ok
+test_initial_black_has_7 (__main__.T.test_initial_black_has_7) ... ok
+test_initial_white_has_7 (__main__.T.test_initial_white_has_7) ... ok
+test_king_captures_backward (__main__.T.test_king_captures_backward) ... ok
+test_king_loop_uses_vacated_origin (__main__.T.test_king_loop_uses_vacated_origin) ... ok
+test_man_no_backward_capture (__main__.T.test_man_no_backward_capture) ... ok
+test_no_moves (__main__.T.test_no_moves) ... ok
+test_only_maximal_jump (__main__.T.test_only_maximal_jump) ... ok
+test_parse (__main__.T.test_parse) ... ok
+test_roundtrip_names (__main__.T.test_roundtrip_names) ... ok
+test_white_mirror (__main__.T.test_white_mirror) ... ok
+
+----------------------------------------------------------------------
+Ran 13 tests in 0.001s
+
+OK

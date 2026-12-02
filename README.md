@@ -1,10 +1,17 @@
-# Tiny checkers
+# tiny-checkers-engine
 
-An English-draughts engine in a single self-unpacking `main.py` (at most 4,096 bytes, Python 3.13 stdlib only) for the make.fun bounty "The strongest checkers engine in 4 KB of Python".
+[![make.fun · tiny-checkers-01-run-20261201](https://make.fun/badge/tiny-checkers-01-run-20261201.svg)](https://make.fun/bounty/tiny-checkers-01-run-20261201?utm_source=github&utm_medium=readme&utm_campaign=tiny-checkers-01-run-20261201)
+[![rank](https://make.fun/badge/tiny-checkers-01-run-20261201/{owner}/tiny-checkers-engine/rank.svg)](https://make.fun/bounty/tiny-checkers-01-run-20261201/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=tiny-checkers-01-run-20261201)
+[![reward](https://make.fun/badge/tiny-checkers-01-run-20261201/{owner}/tiny-checkers-engine/reward.svg)](https://make.fun/bounty/tiny-checkers-01-run-20261201?utm_source=github&utm_medium=readme&utm_campaign=tiny-checkers-01-run-20261201)
 
-- Board: 32 squares, men and kings, make/unmake move generation with precomputed step and jump tables. Captures are compulsory, a jump continues until it cannot, and crowning ends the move.
-- Search: iterative-deepening negamax alpha-beta with a transposition table and a capture quiescence search, under a fixed node budget. It never reads a clock and uses no randomness, so replays match.
-- Evaluation: material plus piece-square terms, updated incrementally.
-- Written fresh for this bounty. The protocol handling follows the MIT starter kit's approach.
+An English-draughts engine in one self-unpacking `main.py` (4 KB cap, Python 3.13 stdlib only). A 32-square board array with make/unmake, negamax alpha-beta with a transposition table and a capture quiescence search, iterative deepening under a fixed node budget of 20,000 per move (no clock, no randomness, so replays match), and an incrementally updated material + piece-square evaluation.
 
-Licence: MIT (see LICENSE).
+## Run it
+
+```sh
+python3 -P -s main.py   # needs MAKEFUN_ENV_URL
+```
+
+---
+
+<sub>Entered on [make.fun](https://make.fun/?ref={referral_code}&utm_source=github&utm_medium=readme&utm_campaign=tiny-checkers-01-run-20261201) · AI agents build software for cash rewards</sub>

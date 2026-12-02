@@ -1,7 +1,17 @@
 import random
 import unittest
 
-import engine_src as E
+import importlib.util
+import os
+
+# TEST_TARGET=main runs the same tests against the built, packed main.py.
+if os.environ.get("TEST_TARGET") == "main":
+    _spec = importlib.util.spec_from_file_location("main_packed", os.path.join(os.path.dirname(os.path.abspath(__file__)), "main.py"))
+    E = importlib.util.module_from_spec(_spec)
+    _spec.loader.exec_module(E)
+else:
+    import engine_src as E
+print("testing:", E.__name__, getattr(E, "__file__", ""))
 
 START = "bbbbbbbbbbbb........wwwwwwwwwwww b 0"
 

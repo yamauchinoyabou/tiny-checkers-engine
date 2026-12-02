@@ -1,3 +1,10 @@
+test_choose_start_is_legal_and_deterministic (__main__.Search.test_choose_start_is_legal_and_deterministic) ... ok
+test_do_handles_capture_and_crown (__main__.Search.test_do_handles_capture_and_crown) ... ok
+test_do_undo_and_incremental_eval (__main__.Search.test_do_undo_and_incremental_eval) ... ok
+test_forced_abort_keeps_state (__main__.Search.test_forced_abort_keeps_state) ... ok
+test_pst_colour_symmetry (__main__.Search.test_pst_colour_symmetry) ... ok
+test_single_legal_move_is_instant (__main__.Search.test_single_legal_move_is_instant) ... ok
+test_takes_free_piece_and_avoids_blunder (__main__.Search.test_takes_free_piece_and_avoids_blunder) ... ok
 test_branch_both_maximal (__main__.T.test_branch_both_maximal) ... ok
 test_capture_compulsory_and_free_choice (__main__.T.test_capture_compulsory_and_free_choice) ... ok
 test_crowning_ends_move (__main__.T.test_crowning_ends_move) ... ok
@@ -13,6 +20,6 @@ test_roundtrip_names (__main__.T.test_roundtrip_names) ... ok
 test_white_mirror (__main__.T.test_white_mirror) ... ok
 
 ----------------------------------------------------------------------
-Ran 13 tests in 0.001s
+Ran 20 tests in 1.105s
 
 OK

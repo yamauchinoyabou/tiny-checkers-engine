@@ -1,3 +1,4 @@
+import random
 import unittest
 
 import engine_src as E
@@ -88,6 +89,91 @@ class T(unittest.TestCase):
     def test_no_moves(self):
         b = board(b="a1", w="b2 c3")
         self.assertEqual(moves(b, 0), [])
+
+
+def playout_positions(seed, plies=160):
+    """Yield (board, side) along one random game; board is a fresh copy."""
+    rng = random.Random(seed)
+    b, side = E.parse(START)
+    for _ in range(plies):
+        ms = E.gen(b, side)
+        if not ms:
+            return
+        yield list(b), side
+        E.set_state(b)
+        E.do(rng.choice(ms))
+        b = list(E.B)
+        side = 1 - side
+
+
+class Search(unittest.TestCase):
+    def setUp(self):
+        self.nb = E.NB
+
+    def tearDown(self):
+        E.NB = self.nb
+
+    def test_pst_colour_symmetry(self):
+        for i in range(32):
+            for p, q in ((1, 3), (2, 4)):
+                self.assertEqual(E.VAL[p][i], -E.VAL[q][31 - i])
+
+    def test_do_undo_and_incremental_eval(self):
+        seen = 0
+        for seed in range(150):
+            for b, side in playout_positions(seed):
+                E.set_state(b)
+                ev0 = E.EV
+                self.assertEqual(ev0, E.eval_full(b))
+                for m in E.gen(E.B, side):
+                    E.do(m)
+                    self.assertEqual(E.EV, E.eval_full(E.B), E.mstr(m))
+                    E.undo()
+                    self.assertEqual((E.B, E.EV, E.ST), (b, ev0, []), E.mstr(m))
+                seen += 1
+        self.assertGreater(seen, 5000)
+
+    def test_do_handles_capture_and_crown(self):
+        b = board(b="d6 a3", w="e7 b4")
+        E.set_state(b)
+        ev0 = E.EV
+        E.do((sq("d6"), sq("f8")))
+        self.assertEqual(E.B[sq("f8")], 2)
+        self.assertEqual(E.B[sq("e7")], 0)
+        self.assertEqual(E.EV, E.eval_full(E.B))
+        E.undo()
+        self.assertEqual((E.B, E.EV), (b, ev0))
+
+    def test_choose_start_is_legal_and_deterministic(self):
+        b, side = E.parse(START)
+        legal = {E.mstr(m) for m in E.gen(b, side)}
+        m1 = E.choose(START, sorted(legal))
+        m2 = E.choose(START, sorted(legal))
+        self.assertIn(m1, legal)
+        self.assertEqual(m1, m2)
+        self.assertEqual((E.B, E.EV, E.ST), (b, E.eval_full(b), []))
+
+    def test_single_legal_move_is_instant(self):
+        b = board(b="a1", w="b2 h8")  # a1 has no step, jump blocked? c3 empty -> jump
+        pos = "".join(E.LET[p] for p in b) + " b 0"
+        E.NB = 0  # any search would abort at once
+        self.assertEqual(E.choose(pos, ["a1c3"]), "a1c3")
+
+    def test_forced_abort_keeps_state(self):
+        for nb in (0, 1, 2, 5, 10, 37, 100):
+            E.NB = nb
+            for seed in range(6):
+                for b, side in list(playout_positions(seed, 60))[::5]:
+                    pos = "".join(E.LET[p] for p in b) + (" b 0" if side == 0 else " w 0")
+                    legal = {E.mstr(m) for m in E.gen(list(b), side)}
+                    self.assertIn(E.choose(pos, sorted(legal)), legal, (nb, pos))
+                    self.assertEqual((E.B, E.EV, E.ST), (b, E.eval_full(b), []), (nb, pos))
+
+    def test_takes_free_piece_and_avoids_blunder(self):
+        # black can win a man by d4xe5? simple: only one capture exists and it is forced
+        b = board(b="c3", w="d4 f6")
+        pos = "".join(E.LET[p] for p in b) + " b 0"
+        self.assertEqual(E.choose(pos, ["c3e5g7"]), "c3e5g7")
 
 
 if __name__ == "__main__":

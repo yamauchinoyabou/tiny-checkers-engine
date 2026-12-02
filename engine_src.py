@@ -95,6 +95,165 @@ def mstr(path):
     return "".join(sqname(s) for s in path)
 
 
+# ---- evaluation: material + PST, black-positive, incremental ----
+
+
+def _val():
+    v = [[0] * 32 for _ in range(5)]
+    for i in range(32):
+        r, f = i // 4, (i % 4) * 2 + (i // 4) % 2
+        cen = 3 if 2 <= f <= 5 and 2 <= r <= 5 else (-3 if f in (0, 7) else 0)
+        man = 100 + 3 * r + cen + (5 if i in (1, 2) else 0)  # advance, centre, home guard
+        king = 300 + 3 * (min(r, 7 - r) + min(f, 7 - f))  # centralisation
+        v[1][i], v[2][i] = man, king
+        v[3][31 - i], v[4][31 - i] = -man, -king  # white = rotated, negated
+    return v
+
+
+VAL = _val()
+MID = {(i, l): m for p in (2, 4) for i in range(32) for m, l in JMP[p][i]}
+
+
+def eval_full(b):
+    """Black-positive score of a whole board (reference for the incremental one)."""
+    return sum(VAL[p][i] for i, p in enumerate(b))
+
+
+# ---- state with make/unmake ----
+B = [0] * 32  # the board being searched
+EV = 0  # its incremental score, black-positive
+ST = []  # undo stack
+NB = 20000  # node budget per move
+nodes = 0
+TT = {}
+WIN = 30000
+INF = 10**6
+
+
+class Abort(Exception):
+    pass
+
+
+def set_state(b):
+    global EV
+    B[:] = b
+    EV = eval_full(B)
+    ST.clear()
+
+
+def do(path):
+    global EV
+    s = path[0]
+    p = q = B[s]
+    last = path[-1]
+    ev = EV - VAL[p][s]
+    B[s] = 0
+    caps = []
+    if abs(path[1] - s) > 5:
+        for a, c in zip(path, path[1:]):
+            m = MID[(a, c)]
+            caps.append((m, B[m]))
+            ev -= VAL[B[m]][m]
+            B[m] = 0
+    if p == 1 and last >= 28:
+        q = 2
+    elif p == 3 and last < 4:
+        q = 4
+    B[last] = q
+    ST.append((path, p, caps, EV))
+    EV = ev + VAL[q][last]
+
+
+def undo():
+    global EV
+    path, p, caps, EV = ST.pop()
+    B[path[-1]] = 0
+    for m, c in caps:
+        B[m] = c
+    B[path[0]] = p
+
+
+def search(side, d, alpha, beta, ply):
+    """Negamax alpha-beta + TT. At d<=0 only a position with a capture goes on
+    (its legal moves are all captures): no stand-pat there."""
+    global nodes
+    nodes += 1
+    if nodes > NB:
+        raise Abort
+    ms = gen(B, side)
+    if not ms:
+        return ply - WIN
+    if d <= 0 and abs(ms[0][1] - ms[0][0]) < 6:
+        return EV if side == 0 else -EV
+    key = bytes(B) + bytes((side,))
+    e = TT.get(key)
+    tm = None
+    a0 = alpha
+    if e:
+        ed, ev, fl, tm = e
+        if ed >= d:
+            if fl == 0:
+                return ev
+            if fl == 1:
+                alpha = max(alpha, ev)
+            else:
+                beta = min(beta, ev)
+            if alpha >= beta:
+                return ev
+        if tm in ms:
+            ms.remove(tm)
+            ms.insert(0, tm)
+    best, bm = -INF, None
+    for m in ms:
+        do(m)
+        v = -search(1 - side, d - 1, -beta, -alpha, ply + 1)
+        undo()
+        if v > best:
+            best, bm = v, m
+            if v > alpha:
+                alpha = v
+                if alpha >= beta:
+                    break
+    TT[key] = (max(d, 0), best, 2 if best <= a0 else 1 if best >= beta else 0, bm)
+    return best
+
+
+def best_move(b, side):
+    """Iterative deepening under the node budget NB; returns a move path.
+    Abort-safe: on budget exhaustion the board and score are restored from the
+    snapshot taken here and the last completed depth's move is returned."""
+    global nodes, TT, EV
+    set_state(b)
+    ms = gen(B, side)
+    if len(ms) == 1:
+        return ms[0]
+    snap = (list(B), EV)
+    nodes, TT = 0, {}
+    best = ms[0]
+    try:
+        for d in range(1, 17):
+            bv, cur = -INF, None
+            for m in [best] + [x for x in ms if x != best]:
+                do(m)
+                v = -search(1 - side, d - 1, -INF, -max(bv, -INF), 1)
+                undo()
+                if v > bv:
+                    bv, cur = v, m
+            best = cur
+            if abs(bv) > WIN - 100:
+                break
+    except Abort:
+        B[:] = snap[0]
+        EV = snap[1]
+        ST.clear()
+    return best
+
+
+def choose(pos, legal):
+    b, side = parse(pos)
+    return mstr(best_move(b, side))
+
+
 # ---- env client ----
 
 ENV_URL = os.environ.get("MAKEFUN_ENV_URL", "")
@@ -110,13 +269,6 @@ def post(path, body):
         return json.load(res)
 
 
-def choose(pos, legal):
-    """Skeleton: first generated move (search comes in a later step)."""
-    b, side = parse(pos)
-    ms = [mstr(m) for m in gen(b, side)]
-    return ms[0] if ms and ms[0] in legal else legal[0]
-
-
 def main():
     if not ENV_URL:
         sys.exit("MAKEFUN_ENV_URL is not set")
@@ -125,7 +277,8 @@ def main():
         if g["status"] == "done":
             break
         while g["status"] == "your_move":
-            g = post("/move", {"game": g["game"], "move": choose(g["position"], g["legal_moves"])})
+            m = choose(g["position"], g["legal_moves"])
+            g = post("/move", {"game": g["game"], "move": m if m in g["legal_moves"] else g["legal_moves"][0]})
 
 
 if __name__ == "__main__":

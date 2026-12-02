@@ -62,7 +62,27 @@ Working notes only. These are not part of the submitted snapshot (see "Snapshot 
 - Abort safety: snapshot of board and eval at the entrance of `choose()`, restored on the budget exception, then the previous depth's best move is returned.
 - `main.py` is a zlib + base85 self-extracting file built by `build.py` from `engine_src.py`.
 
+## Step B: search and evaluation (implemented, measured 2026-12-02)
+- Eval: `VAL[piece][sq]` is black-positive, with white as the 180-degree rotation, negated (`31-sq`).
+  Man = 100 + 3*rank advanced (max +18) + centre (+3 inside files c-f x ranks 3-6, -3 on the a/h files) + home guard (+5 on c1/e1, or the white mirror).
+  King = 300 + 3*(distance from the edge in rank + in file), 0..18.
+- Incremental: `do()` updates EV by the difference. The undo record on `ST` holds the path, the moved piece, the captured pieces and the previous EV, so `undo()` is exact.
+- Search: `search()` is negamax alpha-beta with a TT (key = `bytes(B)+side`, value = depth, score, bound, best move), and the TT move is tried first.
+  At depth <= 0 a position with a capture does not stand pat (its legal moves are all captures). One without a capture returns the eval.
+  A side with no moves scores `ply - 30000`.
+- The root `best_move()` deepens from 1 to 16 plies with NB = 20,000 nodes per move. A single legal move is returned without a search.
+- The TT is cleared for every move. Nothing carries between moves, so replays stay deterministic and memory stays small.
+- Not done: the 40-ply no-capture draw is ignored by the search, and there is no killer or history ordering.
+- Abort safety: `best_move()` snapshots the board and EV after `set_state`. On `Abort` it restores both and clears `ST`, then returns the last completed depth's best move (the first generated move if depth 1 did not finish).
+  The TT only receives entries of fully searched nodes, so aborted work cannot poison it.
+- Measured on this machine (Python 3.12, one core):
+  - Start position, full budget: 20,001 nodes in 0.20 s, about 100k nodes/s.
+  - Engine-vs-engine game of 153 plies (ended by the 40-ply no-capture rule): mean 0.134 s per move, max 0.30 s, about 150k nodes/s, 20.5 s of thinking for 153 moves (77 per side).
+  - That is about 10 s per game of our own thinking against the 15 s per game allowance. It is fine, but the margin is only 1.5x for long games on a slower grader CPU.
+  - Deepening is limited by nodes, not time, so a move cannot approach 10 s. Re-measure on Python 3.13 in the container via `grade-local`.
+
 ## Status
-- Step A done: skeleton `engine_src.py` (client, parse, tables, move generation) and `test_engine.py` (13 tests, all passing; output in `test_result.txt`).
-- Open: search, evaluation, abort safety, `build.py`, size check, `grade-local`.
+- Step A done: skeleton `engine_src.py` (client, parse, tables, move generation) and `test_engine.py`.
+- Step B done: evaluation, make/unmake, search, abort safety, real `choose()`. `test_engine.py` has 20 tests, all passing (`test_result.txt`).
+- Open: `build.py` and the size check (the readable source does not fit in 4,096 bytes uncompressed, so the compressed size matters), `grade-local`, tuning.
 - Open: remaining part of RULES.txt (transcript gate, lines 267-480) not yet read. Read it before submitting, because the transcripts of this session are part of the entry.

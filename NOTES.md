@@ -81,6 +81,20 @@ Working notes only. These are not part of the submitted snapshot (see "Snapshot 
   - That is about 10 s per game of our own thinking against the 15 s per game allowance. It is fine, but the margin is only 1.5x for long games on a slower grader CPU.
   - Deepening is limited by nodes, not time, so a move cannot approach 10 s. Re-measure on Python 3.13 in the container via `grade-local`.
 
+## Step C: packaging (done 2026-12-02)
+- `build.py`: `engine_src.py` -> strip comments and docstrings (ast round trip, 6,186 bytes) -> raw deflate (wbits -15) -> base85 -> a two-line loader that `exec`s it. It checks the round trip and exits non-zero when main.py is over 4,096 bytes.
+- `main.py` is **2,816 bytes** (limit 4,096), so there are about 1,280 bytes of headroom for strength work. Rebuild with `python3 build.py`. Never edit main.py by hand.
+- Tests against the packed file: `TEST_TARGET=main python3 test_engine.py` (20/20 pass, `test_result_main.txt`). Plain `python3 test_engine.py` tests `engine_src.py`.
+- README follows `how_to_submit.readme_template` (fetched from GET /api/competitions/tiny-checkers-01-run-20261201/requirements). `{repo}` and the repo name inside the badge URLs are filled in as `tiny-checkers-engine`.
+- **To replace at submission time:** `{owner}` (twice, in the rank and reward badge URLs) and `{referral_code}` (in the footer link) are left as placeholders in README.md. The required badge check fails while `{owner}` is still there. Fill them in on the submission branch, commit, and enter that new SHA.
+- The repo About must be set before submitting (the requirements' `how_to_submit.repo_about.gh` line gives the `gh repo edit` command; topic `makefun`).
+- Submission branch `submission`: a child of the work commit `497e25d` whose tree holds only `main.py`, `LICENSE` and `README.md`. The work branch is called `master` here, not `main`.
+  - Commit `025ed9b`, built with a temporary index so the working tree was not touched.
+  - Sizes (`git ls-tree -r -l submission`): main.py 2,816 + LICENSE 1,097 + README.md 1,416 = **5,329 bytes** (limit 8,192), largest file 2,816 (limit 4,096).
+  - This SHA is **provisional**: it changes when `{owner}` / `{referral_code}` are filled in and the LICENSE holder name is set (still "the author").
+  - Pushing the whole repo makes the work history public, including `engine_src.py`. That is allowed (only the submitted commit's tree is counted). Push the `submission` branch alone if that matters.
+- Local end-to-end trial: the kit's env server runs without Docker (`MAKEFUN_STATE_DIR=/tmp/x MAKEFUN_ENV_PORT=18080 MAKEFUN_ENV_DATA_DIR=<kit>/practice/trial-0/input/env node <kit>/program/env/server.mjs`).
+
 ## Status
 - Step A done: skeleton `engine_src.py` (client, parse, tables, move generation) and `test_engine.py`.
 - Step B done: evaluation, make/unmake, search, abort safety, real `choose()`. `test_engine.py` has 20 tests, all passing (`test_result.txt`).
